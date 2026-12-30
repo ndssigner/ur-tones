@@ -121,6 +121,21 @@ for (const v of vectors.filter((v) => v.cbor)) {
 		check(dec.result && U.urText(v.type, 0, dec.result) === v.ur, "parts back as the whole UR " + v.name);
 	}
 }
+// a part that claims absurd numbers is refused before any work (a hostile
+// recording must not hang the tab)
+{
+	const head = (n) => n < 24 ? [n] : [26, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255];
+	const part = (seqNum, seqLen) => Uint8Array.from([0x85, ...head(seqNum), ...head(seqLen), 9, 1, 0x41, 7]);
+	const refused = (seqNum, seqLen) => {
+		try { new U.FountainDecoder().receive(part(seqNum, seqLen)); return false; } catch (e) { return e instanceof U.DecodeError; }
+	};
+	check(!refused(4097, 4096), "a part of 4096 is read");
+	check(refused(4098, 4097), "a part of 4097 is refused");
+	check(refused(5, 0xffffffff), "a part of 2^32 - 1 is refused");
+	check(refused(0, 3), "a part numbered 0 is refused");
+	check(refused(1, 0), "a part of 0 is refused");
+}
+
 // public keys: the current UR types against Blockchain Commons' own vectors
 const throws = (f) => { try { f(); return false; } catch (e) { return true; } };
 const noSum = (d) => d.replace(/#[a-z0-9]{8}$/, "");

@@ -195,6 +195,9 @@ const UrTones = (() => {
 		return { seqNum: v[0], seqLen: v[1], messageLen: v[2], checksum: v[3], data };
 	}
 
+	// the most parts the decoder takes on: far beyond any real message (400 KB
+	// at 100-byte fragments), and little enough work
+	const MAX_PARTS = 4096;
 	class FountainDecoder {
 		constructor() { this.expected = null; this.simple = new Map(); this.mixed = new Map(); this.queue = []; this.result = null; this.error = null; this.received = 0; }
 		get done() { return this.result !== null || this.error !== null; }
@@ -202,6 +205,7 @@ const UrTones = (() => {
 		receive(body) { // a part's CBOR; true if it was useful
 			if (this.done) return false;
 			const p = parsePart(body);
+			if (!p.seqNum || !p.seqLen || p.seqLen > MAX_PARTS) throw new DecodeError("UR part: bad sequence numbers");
 			if (!this.expected) this.expected = { seqLen: p.seqLen, messageLen: p.messageLen, checksum: p.checksum, fragmentLen: p.data.length };
 			else {
 				const e = this.expected;
